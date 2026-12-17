@@ -1,6 +1,7 @@
-from scapy.layers.dns import DNS, DNSQR, DNSRR
+from scapy.layers.dns import DNS, DNSQR, DNSRR, DNSRRMX
 from scapy.layers.inet import IP, UDP
 
+from modules.core import parse_packet
 from modules.detector import detect_application_protocol
 from modules.models import NormalizedIDSEvent
 from modules.parsers import (
@@ -57,3 +58,35 @@ def test_dns_response_parser():
     assert answer["record_type_code"] == 1
     assert answer["ttl"] == 300
     assert answer["data"] == "93.184.216.34"
+
+
+def test_dns_mx_response_parser():
+    packet = (
+        IP(src="192.0.2.53", dst="192.0.2.10")
+        / UDP(sport=53, dport=53000)
+        / DNS(
+            qr=1,
+            qd=DNSQR(qname="example.test", qtype="MX"),
+            an=DNSRRMX(
+                rrname="example.test",
+                ttl=300,
+                preference=10,
+                exchange="mail.example.test",
+            ),
+        )
+    )
+
+    event = parse_packet(IP(bytes(packet)), packet_id=1)
+
+    assert event.application_protocol == "DNS"
+    assert event.preprocess_status == "valid"
+    assert event.application_data["type"] == "response"
+    assert event.application_data["answer"] == {
+        "name": "example.test",
+        "normalized_name": "example.test",
+        "record_type": "MX",
+        "record_type_code": 15,
+        "ttl": 300,
+        "data": "mail.example.test",
+        "preference": 10,
+    }

@@ -1,4 +1,4 @@
-from scapy.layers.dns import DNS, DNSQR, DNSRR
+from scapy.layers.dns import DNS, DNSQR, DNSRR, DNSRRMX
 from scapy.packet import Packet
 
 from ..models import NormalizedIDSEvent
@@ -90,7 +90,13 @@ def parse_dns_response(
     except (TypeError, IndexError):
         answer = dns.an
 
-    if not isinstance(answer, DNSRR):
+    if isinstance(answer, DNSRRMX):
+        value = answer.exchange
+        extra_fields = {"preference": int(answer.preference)}
+    elif isinstance(answer, DNSRR):
+        value = answer.rdata
+        extra_fields = {}
+    else:
         return event
 
     answer_type_code = int(answer.type)
@@ -108,7 +114,8 @@ def parse_dns_response(
             "record_type": answer_type,
             "record_type_code": answer_type_code,
             "ttl": int(answer.ttl),
-            "data": _decode_dns_value(answer.rdata),
+            "data": _decode_dns_value(value),
+            **extra_fields,
         },
     }
 
