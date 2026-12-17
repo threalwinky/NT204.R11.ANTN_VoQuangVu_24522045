@@ -1,0 +1,19 @@
+$ python3 -m pytest -v -p no:cacheprovider TEST/BT3/test_bt4_tc03_invalid_detection.py
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /tmp/ids-bt4.q90qiA/venv/bin/python
+collecting ... collected 11 items
+
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[timestamp-None] PASSED [  9%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[timestamp-nan] PASSED [ 18%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[timestamp-100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000] PASSED [ 27%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[sid-True] PASSED [ 36%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[sid-9223372036854775808] PASSED [ 45%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[msg-] PASSED [ 54%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[src_ip-invalid] PASSED [ 63%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[dst_ip-None] PASSED [ 72%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[application_protocol-7] PASSED [ 81%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_rejects_invalid_fields[src_port-65536] PASSED [ 90%]
+TEST/BT3/test_bt4_tc03_invalid_detection.py::test_tc03_missing_detection_input PASSED [100%]
+
+============================== 11 passed in 0.07s ==============================
