@@ -25,6 +25,9 @@ class ReportGenerator:
 
         alerts = self.repository.query(start=start, end=end)
         severity = Counter(alert.severity for alert in alerts)
+        transport = Counter(alert.protocol for alert in alerts)
+        application = Counter(alert.application_protocol or "UNKNOWN" for alert in alerts)
+        per_hour = Counter(utc_iso(int(alert.first_seen // 3600) * 3600) for alert in alerts)
         return {
             "period": {"from": utc_iso(start), "to": utc_iso(end)},
             "total_alerts": len(alerts),
@@ -36,4 +39,7 @@ class ReportGenerator:
             ),
             "top_source_ips": rank_by_count((alert.src_ip for alert in alerts), self.top_n),
             "top_destination_ips": rank_by_count((alert.dst_ip for alert in alerts), self.top_n),
+            "transport_protocols": dict(sorted(transport.items())),
+            "application_protocols": dict(sorted(application.items())),
+            "alerts_per_hour": dict(sorted(per_hour.items())),
         }
