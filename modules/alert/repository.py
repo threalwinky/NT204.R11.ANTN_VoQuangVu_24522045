@@ -85,3 +85,29 @@ class AlertRepository:
             "SELECT * FROM alerts WHERE alert_id = ?", (alert_id,),
         ).fetchone()
         return Alert(**row) if row is not None else None
+
+    def query(
+        self,
+        *,
+        start: float | None = None,
+        end: float | None = None,
+        severity: str | None = None,
+        sid: int | None = None,
+        src_ip: str | None = None,
+        dst_ip: str | None = None,
+    ) -> list[Alert]:
+        filters = (
+            ("first_seen >= ?", start),
+            ("first_seen < ?", end),
+            ("severity = ?", severity),
+            ("sid = ?", sid),
+            ("src_ip = ?", src_ip),
+            ("dst_ip = ?", dst_ip),
+        )
+        clauses = [clause for clause, value in filters if value is not None]
+        parameters = [value for _, value in filters if value is not None]
+        statement = "SELECT * FROM alerts"
+        if clauses:
+            statement += " WHERE " + " AND ".join(clauses)
+        statement += " ORDER BY first_seen, alert_id"
+        return [Alert(**row) for row in self.connection.execute(statement, parameters)]
