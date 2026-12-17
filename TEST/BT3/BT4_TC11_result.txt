@@ -1,0 +1,10 @@
+$ python3 -m pytest -v -p no:cacheprovider TEST/BT3/test_bt4_tc11_severity_statistics.py
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /tmp/ids-bt4.q90qiA/venv/bin/python
+collecting ... collected 2 items
+
+TEST/BT3/test_bt4_tc11_severity_statistics.py::test_tc11_severity_totals_distinguish_groups_from_event_counts PASSED [ 50%]
+TEST/BT3/test_bt4_tc11_severity_statistics.py::test_tc11_empty_range_returns_zero_totals PASSED [100%]
+
+============================== 2 passed in 0.04s ===============================
