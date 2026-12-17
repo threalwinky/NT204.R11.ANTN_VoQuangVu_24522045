@@ -213,7 +213,7 @@ def test_t06_cli_skip_policy(monkeypatch):
     monkeypatch.setattr(
         cli,
         "read_pcap",
-        lambda path: iter((partial, invalid, valid)),
+        lambda path, **kwargs: iter((partial, invalid, valid)),
     )
 
     emitted = []
