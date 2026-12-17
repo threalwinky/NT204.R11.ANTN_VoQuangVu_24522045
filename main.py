@@ -1,10 +1,14 @@
 import argparse
 import json
+import sqlite3
 import sys
+from contextlib import ExitStack
 from datetime import datetime
 from math import isfinite
 from pathlib import Path
 
+from modules.alert.config import load_bt4_config
+from modules.alert.repository import AlertRepository
 from modules.capture import CaptureError, capture_live, read_pcap
 from modules.engine import (
     DetectionEventGenerator,
@@ -129,6 +133,7 @@ def run_capture(
     emit,
     detection_engine: RuleEvaluationEngine | None = None,
     detections_only: bool = False,
+    on_detection=None,
 ) -> None:
     tcp_timeout = getattr(args, "tcp_timeout", 300.0)
     udp_timeout = getattr(args, "udp_timeout", 60.0)
@@ -159,6 +164,8 @@ def run_capture(
         result = detection_engine.evaluate(event)
 
         for detection in generator.generate(result):
+            if on_detection is not None:
+                on_detection(detection)
             emit(detection.to_dict())
 
     flow_emit = emit if not detections_only else None
@@ -283,6 +290,12 @@ def main():
         help="Emit only detection events; requires --rules",
     )
 
+    parser.add_argument(
+        "--alert-config",
+        metavar="FILE",
+        help="Store detections as alerts using BT4 configuration (requires --rules)",
+    )
+
     args = parser.parse_args()
 
     for name in ("tcp_timeout", "udp_timeout"):
@@ -302,6 +315,9 @@ def main():
             "--detections-only cannot be combined with "
             "--emit-flow-summaries"
         )
+
+    if args.alert_config and not args.rules:
+        parser.error("--alert-config requires --rules")
 
     if not args.rules and (
         args.detections_only
@@ -338,31 +354,33 @@ def main():
         )
 
     try:
-        if args.output == "file":
-            output_path = (
-                OUTPUT_DIR
-                / f"event_{datetime.now():%Y%m%d_%H%M%S}.jsonl"
-            )
+        with ExitStack() as resources:
+            on_detection = None
+            if args.alert_config:
+                config = load_bt4_config(args.alert_config)
+                repository = resources.enter_context(AlertRepository(config.storage_path))
 
-            with JSONLLogger(output_path) as logger:
+                def on_detection(detection):
+                    result = config.alert_manager.process(detection, repository)
+                    if result.status == "rejected":
+                        print(f"[ALERT WARNING] {result.reason}", file=sys.stderr)
+
+            emit = print_event
+            if args.output == "file":
+                output_path = OUTPUT_DIR / f"event_{datetime.now():%Y%m%d_%H%M%S}.jsonl"
+                logger = resources.enter_context(JSONLLogger(output_path))
                 print(f"Writing events to {output_path}")
+                emit = logger.write
 
-                run_capture(
-                    args,
-                    logger.write,
-                    detection_engine=detection_engine,
-                    detections_only=args.detections_only,
-                )
-
-        else:
             run_capture(
                 args,
-                print_event,
+                emit,
                 detection_engine=detection_engine,
                 detections_only=args.detections_only,
+                on_detection=on_detection,
             )
 
-    except CaptureError as error:
+    except (CaptureError, OSError, ValueError, sqlite3.Error) as error:
         print(
             f"{parser.prog}: error: {error}",
             file=sys.stderr,
