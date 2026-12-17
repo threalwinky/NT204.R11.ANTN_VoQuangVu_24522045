@@ -57,10 +57,16 @@ def test_tc14_pcap_alert_export_and_reports_match_stored_alerts(tmp_path):
         packets.append(packet)
     wrpcap(str(pcap_path), packets)
 
-    run_cli(
+    capture = run_cli(
         "--pcap", pcap_path, "--rules", rule_path,
         "--alert-config", config_path, "--detections-only",
     )
+    detections = [json.loads(line) for line in capture.stdout.splitlines()]
+    assert len(detections) == 9
+    assert {record["record_type"] for record in detections} == {"detection"}
+    assert {record["sid"] for record in detections} == {1001, 1002, 1003}
+    assert "Reading from" in capture.stderr
+
     with AlertRepository(tmp_path / "alerts.sqlite3", read_only=True) as repository:
         stored = repository.query()
     assert [alert.sid for alert in stored] == [1001, 1001]

@@ -278,13 +278,15 @@ def test_cli_stdout_with_summaries(tmp_path):
 def test_cli_jsonl_with_summaries(tmp_path):
     path = make_pcap(tmp_path)
 
-    run_cli(
+    result = run_cli(
         tmp_path,
         path,
         "--output",
         "file",
         "--emit-flow-summaries",
     )
+    assert result.stdout == ""
+    assert "Writing events to" in result.stderr
 
     outputs = list(
         (tmp_path / "files" / "output").glob("*.jsonl")

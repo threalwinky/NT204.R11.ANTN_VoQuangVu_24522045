@@ -173,7 +173,7 @@ def run_capture(
     flow_emit = emit if not detections_only else None
 
     if args.interface:
-        print(f"Sniffing on {args.interface}...")
+        print(f"Sniffing on {args.interface}...", file=sys.stderr)
 
         capture_live(
             interface=args.interface,
@@ -184,7 +184,7 @@ def run_capture(
         )
 
     else:
-        print(f"Reading from {args.pcap}...")
+        print(f"Reading from {args.pcap}...", file=sys.stderr)
 
         for event in read_pcap(
             args.pcap,
@@ -381,7 +381,7 @@ def main():
             if args.output == "file":
                 output_path = OUTPUT_DIR / f"event_{datetime.now():%Y%m%d_%H%M%S}.jsonl"
                 logger = resources.enter_context(JSONLLogger(output_path))
-                print(f"Writing events to {output_path}")
+                print(f"Writing events to {output_path}", file=sys.stderr)
                 emit = logger.write
 
             run_capture(
