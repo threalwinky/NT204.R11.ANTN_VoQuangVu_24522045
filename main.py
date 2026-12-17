@@ -20,6 +20,7 @@ from modules.engine import (
 )
 from modules.logger import JSONLLogger
 from modules.preprocessor import apply_processing_policy
+from modules.report.cli import run_report_command
 
 
 OUTPUT_DIR = Path("files/output")
@@ -204,7 +205,13 @@ def main():
         run_alerts_command(sys.argv[2:])
         return
 
-    parser = argparse.ArgumentParser()
+    if len(sys.argv) > 1 and sys.argv[1] == "report":
+        run_report_command(sys.argv[2:])
+        return
+
+    parser = argparse.ArgumentParser(
+        epilog="Commands: alerts (export stored alerts), report (summarize stored alerts).",
+    )
 
     group = parser.add_mutually_exclusive_group(required=True)
 
