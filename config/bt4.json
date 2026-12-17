@@ -1,0 +1,11 @@
+{
+  "severity": {
+    "priority_mapping": {"1": "CRITICAL", "2": "HIGH", "3": "MEDIUM", "4": "LOW"},
+    "default": "LOW",
+    "minimum": "LOW"
+  },
+  "filter": {"suppressed_sids": []},
+  "aggregation": {"enabled": true, "window_seconds": 60},
+  "storage": {"type": "sqlite", "path": "../files/output/alerts.sqlite3"},
+  "report": {"top_n": 10}
+}
