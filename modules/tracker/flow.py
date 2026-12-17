@@ -96,6 +96,16 @@ class FlowTracker:
         self.flows = {}
         self._next_flow_number = 1
 
+    def _expire_flow(self, key, timestamp: float, reason: str) -> FlowRecord:
+        flow = self.flows[key]
+        if self.on_flow_expired is not None:
+            snapshot = flow.to_dict()
+            snapshot["record_type"] = "flow_expired"
+            snapshot["end_reason"] = reason
+            snapshot["expired_at"] = timestamp
+            self.on_flow_expired(snapshot)
+        return self.flows.pop(key)
+
     def expire_flows(
         self,
         now: float,
@@ -120,14 +130,7 @@ class FlowTracker:
             )
 
             if float(now) - flow.last_seen >= timeout:
-                if self.on_flow_expired is not None:
-                    snapshot = flow.to_dict()
-                    snapshot["record_type"] = "flow_expired"
-                    snapshot["end_reason"] = "idle_timeout"
-                    snapshot["expired_at"] = float(now)
-                    self.on_flow_expired(snapshot)
-
-                expired.append(self.flows.pop(key))
+                expired.append(self._expire_flow(key, float(now), "idle_timeout"))
 
         return expired
 
@@ -201,6 +204,7 @@ class FlowTracker:
         self,
         flow: FlowRecord,
         event: NormalizedIDSEvent,
+        flags: str,
     ) -> None:
 
         if flow.protocol != "TCP":
@@ -213,7 +217,6 @@ class FlowTracker:
             event.tcp_state = flow.tcp_state
             return
 
-        flags = event.tcp_flags if isinstance(event.tcp_flags, str) else ""
         forward = event.flow_direction == "forward"
 
         if "R" in flags:
@@ -291,7 +294,8 @@ class FlowTracker:
         ):
             return event
 
-        self.expire_flows(float(event.timestamp))
+        timestamp = float(event.timestamp)
+        self.expire_flows(timestamp)
 
         source = (event.src_ip, event.src_port)
         destination = (event.dst_ip, event.dst_port)
@@ -300,6 +304,17 @@ class FlowTracker:
         flow_key = (event.transport_protocol, *endpoints)
 
         flow = self.flows.get(flow_key)
+        flags = event.tcp_flags if isinstance(event.tcp_flags, str) else ""
+
+        if (
+            flow is not None
+            and flow.tcp_state in ("CLOSED", "RESET")
+            and timestamp >= flow.last_seen
+            and "S" in flags
+            and not any(flag in flags for flag in "AFR")
+        ):
+            self._expire_flow(flow_key, timestamp, "tcp_tuple_reused")
+            flow = None
 
         if flow is None:
             flow = FlowRecord(
@@ -307,18 +322,15 @@ class FlowTracker:
                 protocol=event.transport_protocol,
                 initiator=source,
                 responder=destination,
-                first_seen=float(event.timestamp),
-                last_seen=float(event.timestamp),
+                first_seen=timestamp,
+                last_seen=timestamp,
             )
 
             self.flows[flow_key] = flow
             self._next_flow_number += 1
 
         else:
-            flow.last_seen = max(
-                flow.last_seen,
-                float(event.timestamp),
-            )
+            flow.last_seen = max(flow.last_seen, timestamp)
 
         event.flow_id = flow.flow_id
 
@@ -327,7 +339,7 @@ class FlowTracker:
         else:
             event.flow_direction = "backward"
 
-        self._update_tcp_state(flow, event)
+        self._update_tcp_state(flow, event, flags)
 
         if (
             isinstance(event.application_protocol, str)
@@ -336,12 +348,6 @@ class FlowTracker:
             flow.application_protocol = event.application_protocol
 
         if flow.protocol == "TCP":
-            flags = (
-                event.tcp_flags
-                if isinstance(event.tcp_flags, str)
-                else ""
-            )
-
             flow.syn_count += int("S" in flags)
             flow.ack_count += int("A" in flags)
             flow.fin_count += int("F" in flags)

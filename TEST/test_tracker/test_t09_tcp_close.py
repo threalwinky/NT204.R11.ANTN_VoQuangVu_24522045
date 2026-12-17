@@ -1,6 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import pytest
 from scapy.layers.inet import IP, TCP
 from scapy.utils import wrpcap
 
@@ -212,6 +213,41 @@ def test_t09_reset_during_closing():
 
     assert flow.fin_from_initiator is True
     assert flow.tcp_state == "RESET"
+
+
+@pytest.mark.parametrize(
+    "closing_packets, terminal_state",
+    [
+        ([("FA", False), ("A", True), ("FA", True), ("A", False)], "CLOSED"),
+        ([("RA", True)], "RESET"),
+    ],
+)
+def test_tcp_syn_after_close_or_reset_creates_new_flow(closing_packets, terminal_state):
+    expired = []
+    tracker = FlowTracker(on_flow_expired=expired.append)
+    first_connection = handshake_packets() + [
+        make_packet(flags, reverse=reverse) for flags, reverse in closing_packets
+    ]
+    # A packet without a new SYN remains associated with the previous flow.
+    first_connection.append(make_packet("A", reverse=True))
+    events = observe(tracker, first_connection + handshake_packets())
+    previous = events[-4]
+    reopened = events[-3:]
+
+    assert previous.tcp_state == terminal_state
+    assert previous.flow_id == events[0].flow_id
+    assert reopened[0].flow_id != previous.flow_id
+    assert [event.tcp_state for event in reopened] == ["NEW", "HANDSHAKE", "ESTABLISHED"]
+    assert all(event.flow_id == reopened[0].flow_id for event in reopened)
+    assert reopened[-1].flow_statistics["packet_count"] == 3
+    assert reopened[-1].flow_statistics["first_seen"] == reopened[0].timestamp
+    assert tracker.get_stats()["total_flows_created"] == 2
+
+    summary, = expired
+    assert summary["flow_id"] == previous.flow_id
+    assert summary["tcp_state"] == terminal_state
+    assert summary["packet_count"] == len(first_connection)
+    assert summary["end_reason"] == "tcp_tuple_reused"
 
 
 def test_t09_close_one_flow_does_not_close_another():
