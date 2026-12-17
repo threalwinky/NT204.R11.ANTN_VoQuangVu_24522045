@@ -1,13 +1,23 @@
 from collections import Counter
+from collections.abc import Iterable
 
 from ..alert.formatting import utc_iso
 from ..alert.models import SEVERITIES
 from ..alert.repository import AlertRepository
 
 
+def rank_by_count(values: Iterable[int] | Iterable[str], top_n: int) -> list[dict]:
+    counts = Counter(values)
+    ordered = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return [{"value": value, "count": count} for value, count in ordered[:top_n]]
+
+
 class ReportGenerator:
-    def __init__(self, repository: AlertRepository) -> None:
+    def __init__(self, repository: AlertRepository, *, top_n: int = 10) -> None:
+        if type(top_n) is not int or top_n < 1:
+            raise ValueError("top_n must be a positive integer")
         self.repository = repository
+        self.top_n = top_n
 
     def generate(self, start: float, end: float) -> dict:
         if not start < end:
@@ -20,4 +30,10 @@ class ReportGenerator:
             "total_alerts": len(alerts),
             "total_count": sum(alert.count for alert in alerts),
             "severity": {level: severity[level] for level in SEVERITIES},
+            "top_sids": rank_by_count((alert.sid for alert in alerts), self.top_n),
+            "top_classtypes": rank_by_count(
+                (alert.classtype or "UNCLASSIFIED" for alert in alerts), self.top_n,
+            ),
+            "top_source_ips": rank_by_count((alert.src_ip for alert in alerts), self.top_n),
+            "top_destination_ips": rank_by_count((alert.dst_ip for alert in alerts), self.top_n),
         }
