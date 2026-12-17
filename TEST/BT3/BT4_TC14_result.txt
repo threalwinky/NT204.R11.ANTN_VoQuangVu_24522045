@@ -1,0 +1,10 @@
+$ python3 -m pytest -v -p no:cacheprovider TEST/BT3/test_bt4_tc14_report_output.py
+
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.1.1, pluggy-1.7.0 -- /tmp/ids-bt4.q90qiA/venv/bin/python
+collecting ... collected 2 items
+
+TEST/BT3/test_bt4_tc14_report_output.py::test_tc14_pcap_alert_export_and_reports_match_stored_alerts PASSED [ 50%]
+TEST/BT3/test_bt4_tc14_report_output.py::test_tc14_empty_and_invalid_periods_from_cli PASSED [100%]
+
+============================== 2 passed in 4.71s ===============================
