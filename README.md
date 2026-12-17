@@ -40,10 +40,6 @@ Raw Packet -> Network Parser -> Transport Parser -> Application Protocol Detecto
 
 Protocol hỗ trợ: IPv4, TCP, UDP, HTTP, DNS, SMTP. Packet ngoài danh sách này được đánh dấu `status` là `UNKNOWN`
 
-## Sử dụng AI
-
-OpenAI ChatGPT (Codex) hỗ trợ viết mã và kiểm thử phần Alert và Report của Bài tập 4.
-
 ## Kiểm thử
 
 ```bash
@@ -51,3 +47,9 @@ python -m pytest -v
 ```
 
 ![alt text](images/image.png)
+
+## Sử dụng AI
+
+| Công cụ | Phạm vi hỗ trợ |
+| --- | --- |
+| OpenAI ChatGPT (Codex) | Triển khai Alert và Report (`modules/alert/`, `modules/report/`), tích hợp CLI và kiểm thử BT4. |
