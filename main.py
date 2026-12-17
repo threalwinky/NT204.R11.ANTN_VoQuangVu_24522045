@@ -7,6 +7,7 @@ from datetime import datetime
 from math import isfinite
 from pathlib import Path
 
+from modules.alert.cli import run_alerts_command
 from modules.alert.config import load_bt4_config
 from modules.alert.repository import AlertRepository
 from modules.capture import CaptureError, capture_live, read_pcap
@@ -199,6 +200,10 @@ def run_capture(
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "alerts":
+        run_alerts_command(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser()
 
     group = parser.add_mutually_exclusive_group(required=True)
