@@ -1,9 +1,10 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from ipaddress import ip_address
 from uuid import uuid4
 
 from ..engine.detection import DetectionEvent
 from .models import SEVERITIES, Alert, AlertResult
+from .repository import AlertRepository
 
 
 DEFAULT_PRIORITY_SEVERITY = {1: "CRITICAL", 2: "HIGH", 3: "MEDIUM", 4: "LOW"}
@@ -45,6 +46,8 @@ class AlertManager:
         priority_severity: Mapping[int, str] | None = None,
         *,
         default_severity: str = "LOW",
+        minimum_severity: str = "LOW",
+        suppressed_sids: Iterable[int] = (),
     ) -> None:
         mapping = DEFAULT_PRIORITY_SEVERITY if priority_severity is None else priority_severity
         for priority, severity in mapping.items():
@@ -52,6 +55,13 @@ class AlertManager:
                 raise ValueError("priority mapping must use positive integers and known severities")
         if default_severity not in SEVERITIES:
             raise ValueError("default_severity must be a known severity")
+        if minimum_severity not in SEVERITIES:
+            raise ValueError("minimum_severity must be a known severity")
+        suppressed_sids = tuple(suppressed_sids)
+        if any(type(sid) is not int or not 0 < sid < 2**63 for sid in suppressed_sids):
+            raise ValueError("suppressed_sids must contain positive 64-bit integers")
+        self.minimum_severity = minimum_severity
+        self.suppressed_sids = frozenset(suppressed_sids)
         self.priority_severity = dict(mapping)
         self.default_severity = default_severity
 
@@ -104,3 +114,18 @@ class AlertManager:
         except ValueError as error:
             return AlertResult("rejected", reason=str(error))
         return AlertResult("accepted", alert=alert)
+
+    def process(
+        self,
+        event: DetectionEvent | Mapping[str, object],
+        repository: AlertRepository,
+    ) -> AlertResult:
+        result = self.create(event)
+        alert = result.alert
+        if alert is None:
+            return result
+        if alert.sid in self.suppressed_sids:
+            return AlertResult("suppressed", reason="SID is suppressed")
+        if SEVERITIES.index(alert.severity) > SEVERITIES.index(self.minimum_severity):
+            return AlertResult("suppressed", reason="severity is below the configured minimum")
+        return AlertResult("accepted", alert=repository.save(alert))
