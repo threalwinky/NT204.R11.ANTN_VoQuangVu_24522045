@@ -1,5 +1,5 @@
 import sqlite3
-from dataclasses import astuple, fields
+from dataclasses import astuple, fields, replace
 from pathlib import Path
 
 from .models import Alert
@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS alerts (
     count INTEGER NOT NULL CHECK (count >= 1)
 );
 CREATE INDEX IF NOT EXISTS alerts_first_seen ON alerts (first_seen);
+CREATE INDEX IF NOT EXISTS alerts_aggregation
+    ON alerts (sid, src_ip, dst_ip, first_seen);
 """
 
 
@@ -70,11 +72,40 @@ class AlertRepository:
             raise RuntimeError("alert repository is closed")
         return self._connection
 
-    def save(self, alert: Alert) -> Alert:
+    def save(self, alert: Alert, *, aggregation_window: float | None = None) -> Alert:
         if self.read_only:
             raise RuntimeError("alert repository is read-only")
-        with self.connection:
-            self.connection.execute(
+
+        connection = self.connection
+        with connection:
+            if aggregation_window is not None:
+                # Serialize the lookup and update across concurrent writers.
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    """
+                    SELECT * FROM alerts
+                    WHERE sid = ? AND src_ip = ? AND dst_ip = ?
+                        AND first_seen <= ? AND ? < first_seen + ?
+                    ORDER BY first_seen DESC, alert_id DESC LIMIT 1
+                    """,
+                    (
+                        alert.sid, alert.src_ip, alert.dst_ip, alert.timestamp,
+                        alert.timestamp, aggregation_window,
+                    ),
+                ).fetchone()
+                if row is not None:
+                    existing = Alert(**row)
+                    updated = replace(
+                        existing,
+                        last_seen=max(existing.last_seen, alert.timestamp),
+                        count=existing.count + 1,
+                    )
+                    connection.execute(
+                        "UPDATE alerts SET last_seen = ?, count = ? WHERE alert_id = ?",
+                        (updated.last_seen, updated.count, updated.alert_id),
+                    )
+                    return updated
+            connection.execute(
                 f"INSERT INTO alerts ({_COLUMNS}) VALUES ({_PLACEHOLDERS})",
                 astuple(alert),
             )

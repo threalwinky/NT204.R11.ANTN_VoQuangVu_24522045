@@ -1,5 +1,6 @@
 from collections.abc import Iterable, Mapping
 from ipaddress import ip_address
+from math import isfinite
 from uuid import uuid4
 
 from ..engine.detection import DetectionEvent
@@ -40,6 +41,18 @@ def optional_port(fields: Mapping[str, object], name: str) -> int | None:
     return value
 
 
+def positive_window(value: object) -> float:
+    if type(value) in (int, float):
+        try:
+            window = float(value)
+        except OverflowError:
+            pass
+        else:
+            if isfinite(window) and window > 0:
+                return window
+    raise ValueError("aggregation window must be a positive finite number")
+
+
 class AlertManager:
     def __init__(
         self,
@@ -48,6 +61,7 @@ class AlertManager:
         default_severity: str = "LOW",
         minimum_severity: str = "LOW",
         suppressed_sids: Iterable[int] = (),
+        aggregation_window: float | None = None,
     ) -> None:
         mapping = DEFAULT_PRIORITY_SEVERITY if priority_severity is None else priority_severity
         for priority, severity in mapping.items():
@@ -60,6 +74,9 @@ class AlertManager:
         suppressed_sids = tuple(suppressed_sids)
         if any(type(sid) is not int or not 0 < sid < 2**63 for sid in suppressed_sids):
             raise ValueError("suppressed_sids must contain positive 64-bit integers")
+        self.aggregation_window = (
+            positive_window(aggregation_window) if aggregation_window is not None else None
+        )
         self.minimum_severity = minimum_severity
         self.suppressed_sids = frozenset(suppressed_sids)
         self.priority_severity = dict(mapping)
@@ -128,4 +145,5 @@ class AlertManager:
             return AlertResult("suppressed", reason="SID is suppressed")
         if SEVERITIES.index(alert.severity) > SEVERITIES.index(self.minimum_severity):
             return AlertResult("suppressed", reason="severity is below the configured minimum")
-        return AlertResult("accepted", alert=repository.save(alert))
+        stored = repository.save(alert, aggregation_window=self.aggregation_window)
+        return AlertResult("accepted", alert=stored)
