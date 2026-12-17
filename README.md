@@ -32,6 +32,8 @@ flowchart TD
 
 `main.py` là điểm vào của chương trình. `--rules` bật phát hiện theo chữ ký. `--alert-config` bật lưu cảnh báo từ Detection Event. Hai lệnh `alerts` và `report` sử dụng lại dữ liệu đã lưu trong SQLite.
 
+Parser DNS giữ câu trả lời đầu tiên trong `application_data.answer`. Với bản ghi MX, `data` là tên máy chủ thư và `preference` là độ ưu tiên. Khi một kết nối TCP đã đóng hoặc reset và một SYN mới dùng lại cùng cặp IP/cổng, Flow Tracker kết thúc flow cũ và cấp `flow_id` mới.
+
 ## Cài đặt
 
 Dùng Python 3.10 trở lên. Chạy các lệnh từ thư mục gốc của repo.
@@ -58,7 +60,7 @@ python main.py --pcap files/input/test1.pcap --rules rules/local.rules \
   --alert-config config/bt4.json --detections-only
 ```
 
-Thay `eth0` bằng interface cần giám sát. Live capture cần quyền bắt packet trên interface đó.
+Thay `eth0` bằng interface cần giám sát. Live capture cần quyền bắt packet trên interface đó. Lệnh capture xuất mỗi bản ghi JSON trên một dòng ở stdout khi dùng `--output live`. Thông báo tiến độ, cảnh báo và thống kê của CLI đi qua stderr.
 
 | Tham số | Tác dụng |
 | --- | --- |
@@ -116,7 +118,7 @@ Cấu hình mẫu gom event cùng `(sid, src_ip, dst_ip)` trong 60 giây tính t
 | Dữ liệu | Nội dung |
 | --- | --- |
 | **Normalized IDS Event** | Một packet đã xử lý, gồm timestamp, địa chỉ, cổng, giao thức ứng dụng, `payload_base64`, trạng thái phân tích và ngữ cảnh flow nếu có. |
-| **Flow record** | Bản ghi `flow_expired` hoặc `flow_summary` có thời gian, trạng thái TCP, số packet và byte theo mỗi chiều. |
+| **Flow record** | Bản ghi `flow_expired` hoặc `flow_summary` có thời gian, trạng thái TCP, số packet và số byte payload theo mỗi chiều. `end_reason` có thể là `idle_timeout`, `tcp_tuple_reused` hoặc `capture_end`. |
 | **Detection Event** | Bản ghi `record_type: detection` ghi SID, message, priority, thông tin flow và kết quả so khớp. |
 | **Alert** | Bản ghi lưu trong SQLite có `alert_id`, severity, SID, IP, giao thức, `first_seen`, `last_seen` và `count`. |
 | **Report** | Tổng số nhóm alert, tổng `count`, phân bố severity, Top-N SID/classtype/IP, thống kê giao thức và theo giờ UTC. |
@@ -157,6 +159,4 @@ python -m pytest -v TEST/BT3
 
 ## Sử dụng AI
 
-| Công cụ | Mục đích và phạm vi |
-| --- | --- |
-| OpenAI ChatGPT (Codex) | Đối chiếu yêu cầu, rà soát pipeline, chạy kiểm thử toàn dự án và hỗ trợ viết tài liệu. Hỗ trợ triển khai mã trong `modules/alert/` và `modules/report/`, phần kết nối cảnh báo và báo cáo trong `main.py`, cấu hình và các ca kiểm thử liên quan. |
+OpenAI ChatGPT (Codex) hỗ trợ đối chiếu yêu cầu, rà soát và kiểm thử toàn bộ dự án, viết tài liệu và chỉnh sửa mã cho parser DNS, Flow Tracker, Alert, Report và CLI.
